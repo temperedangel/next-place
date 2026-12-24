@@ -18,6 +18,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with: {ref: main}   # the newest version, even if this run waited in the queue
       - name: Run
         run: |
           set -euo pipefail
@@ -31,7 +32,14 @@ jobs:
           ok=1; python3 -I "$W/monitor/publish.py" --cloud > "$W/monitor/cloud.log" 2>&1 || ok=0
           (cd "$W" && find monitor -maxdepth 1 \( -name votes.json -o -name first.json -o -name lp.json -o -name reddit.json -o -name cloud.log \) -print0 | tar czf - --null -T -) | enc state.bin
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git add data.bin state.bin; git commit -qm Update; git pull -q --rebase; git push -q
+          cp data.bin state.bin "$RUNNER_TEMP/"
+          for try in 1 2 3; do   # put the new results on top of whatever is there now
+            git fetch -q origin main; git checkout -q -f -B main origin/main
+            cp "$RUNNER_TEMP/data.bin" "$RUNNER_TEMP/state.bin" .
+            git add data.bin state.bin; git commit -qm Update
+            git push -q origin main && break
+            [ "$try" = 3 ] && exit 1; sleep 5
+          done
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
           [ "$ok" = 1 ] || { echo "Search failed; details are in the encrypted log"; exit 1; }
           echo "Updated"
