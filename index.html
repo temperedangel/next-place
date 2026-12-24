@@ -40,8 +40,8 @@ summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}
 {
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){console.warn(e);return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){console.warn(e)}}};
-let data,key,aes,topic,me=store.get('me',null),mine=store.get('mine',{}),votes={},tab='live',asking=null,failed=false,limit=20;
-const TABS={live:'Listed now',new:'Not listed yet',firm:'Local firms',yes:'Yes',maybe:'Maybe',no:'No'};
+let data,key,aes,topic,me=store.get('me',null),mine=store.get('mine',{}),votes={},tab='new',asking=null,failed=false,limit=20;
+const TABS={new:'To decide',firm:'Local firms',yes:'Yes',maybe:'Maybe',no:'No'};
 const WHY={small:'Too small',dated:'Dated',price:'Overpriced',area:'Wrong area',firm:'Bad landlord or firm',other:'Something else'};
 const BOX='https://temperedangel-next-place-mailbox.hf.space/m/',GRADE={clean:'Clear',mixed:'Caution',bad:'Dealbreaker'};
 const hex=u=>[...new Uint8Array(u)].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -74,7 +74,7 @@ const learn=()=>{const W={};for(const v of Object.values(votes)){if(!['yes','may
 const base=o=>{let s={clean:.8,mixed:-.5,bad:-2.5}[o.record?.grade]||0;if(o.kind==='firm')return s+Math.min(o.count,12)*.15+(o.both?3:0)+(o.walk?(o.walk<=10?1.5:.6):0)+(o.sqft>=900?1:0)+(['Prospect Lefferts Gardens','Flatbush','East Flatbush','Crown Heights','Bed-Stuy'].includes(o.area)?1:0);
   if(o.walk)s+=o.walk<=15?1.5:o.walk<=25?.3:o.walk<=45?-1:-2.5;
   if(o.kind==='permit'){s+=(o.combine?2.5:0)+(o.ready?1.5:0)+(o.apts.length?.3:0);if(!o.combine)s+=o.sqft>=1000?1.5:o.sqft>=850?.8:o.sqft<720?-.8:0}
-  else{s+=1.2+(o.baths>=2?1.5:-.5)+(/duplex|split.level|loft/i.test(o.text)?1:0)+(o.stab==='yes'?2:o.stab==='says'?1.2:o.stab==='no'?-2:-1)+(/furnished/i.test(o.text)?-1:0)+(o.price&&o.price<=3300?.5:0)+(o.src.startsWith('Added')?4:0)}return s};
+  else{s+=7.2+(o.baths>=2?1.5:-.5)+(/duplex|split.level|loft/i.test(o.text)?1:0)+(o.stab==='yes'?2:o.stab==='says'?1.2:o.stab==='no'?-2:-1)+(/furnished/i.test(o.text)?-1:0)+(o.price&&o.price<=3300?.5:0)+(o.src.startsWith('Added')?4:0)}return s};
 const verdict=id=>{const vs=Object.values(votes).filter(v=>v.id===id&&['yes','maybe','no'].includes(v.v));return{vs,v:vs.some(x=>x.v==='no')?'no':vs.some(x=>x.v==='yes')?'yes':vs.length?'maybe':null,own:vs.find(x=>x.who===me)}};
 const out=(o,W)=>feats(o).find(([k])=>W[k]&&((k.startsWith('firm:')&&W[k].hard)||(k.startsWith('area:')&&W[k].hard>=3&&!W[k].y)));
 
@@ -87,7 +87,7 @@ const ask=o=>o.kind==='permit'
 const link=(t,u)=>{const a=el('a','',t);a.href=u;a.target='_blank';a.rel='noopener noreferrer';return a};
 const card=o=>{const a=el('article'),h=el('h3'),d=verdict(o.id);
   h.textContent=o.name+(o.apts?.length?' #'+o.apts.join(', #'):'')+(o.price?', $'+o.price.toLocaleString():'');a.append(h);
-  const tags=[];if(o.combine)tags.push('Two apartments becoming one');if(o.ready)tags.push('Work finished');if(o.both)tags.push('Shares an office with a building manager');if(o.kind==='handoff'||o.kind==='listing')tags.push({yes:'In a rent-stabilized building',says:'Ad says rent-stabilized',ask:'Stabilization not stated, ask first',no:'Not on the stabilized list'}[o.stab]);
+  const tags=[o.kind==='permit'?'Not listed yet':o.kind==='firm'?'':'Listed now'].filter(Boolean);if(o.combine)tags.push('Two apartments becoming one');if(o.ready)tags.push('Work finished');if(o.both)tags.push('Shares an office with a building manager');if(o.kind==='handoff'||o.kind==='listing')tags.push({yes:'In a rent-stabilized building',says:'Ad says rent-stabilized',ask:'Stabilization not stated, ask first',no:'Not on the stabilized list'}[o.stab]);
   if(tags.length)a.append(el('p','tag',tags.join('. ')));
   const facts=[o.area];if(o.walk)facts.push(o.kind==='firm'?`nearest building ${o.walk} min walk from the park`:`about ${o.walk} min walk to the park`);if(o.beds)facts.push(`${o.beds} bed${o.baths?', '+o.baths+' bath':''}`);if(o.sqft)facts.push(`apartments average ${o.sqft.toLocaleString()} sq ft`);
   if(o.count)facts.push(`manages ${o.count} stabilized buildings near the park`);if(o.kind==='firm'&&!o.count)facts.push(o.staff?`${o.staff+1} licensed people`:'one-person office');if(o.units)facts.push(`${o.units} units`);
@@ -111,11 +111,10 @@ const card=o=>{const a=el('article'),h=el('h3'),d=verdict(o.id);
 const status=()=>{const old=Date.now()-new Date(data.time)>13*36e5;$('status').textContent=`Last checked ${ago(data.time)}.`+(old?' It has missed at least one check.':'')+(data.z?` Zillow last checked ${ago(data.z.time)}${Date.now()-new Date(data.z.time)<96*36e5?'':', too old to show'}.`:'')+data.problems.map(p=>' '+p+'.').join('')+(failed?' Your answers are saved on this device but have not been shared yet. It keeps trying while this page is open.':'')};
 const draw=()=>{const W=learn(),score=o=>base(o)+feats(o).reduce((s,[k])=>s+(W[k]?.s||0),0);
   const all=data.items.map(o=>({o,d:verdict(o.id),s:score(o),x:out(o,W)})).sort((a,b)=>b.s-a.s);
-  const inTab=(r,t)=>asking===r.o.id?t===tab:t==='no'?r.d.v==='no':t==='yes'||t==='maybe'?r.d.v===t:r.d.v!=='no'&&!r.d.own&&!r.x&&t===(r.o.kind==='firm'?'firm':r.o.kind==='permit'?'new':'live');
+  const inTab=(r,t)=>asking===r.o.id?t===tab:t==='no'?r.d.v==='no':t==='yes'||t==='maybe'?r.d.v===t:r.d.v!=='no'&&!r.d.own&&!r.x&&(t==='firm')===(r.o.kind==='firm');
   $('nav').replaceChildren(...Object.keys(TABS).map(t=>{const b=el('button','',`${TABS[t]} ${all.filter(r=>inTab(r,t)).length}`);b.setAttribute('aria-pressed',t===tab);b.onclick=()=>{tab=t;asking=null;limit=20;draw();scrollTo(0,$('nav').offsetTop)};return b}));
   const rows=all.filter(r=>inTab(r,tab)),n=[];
-  if(tab==='live')n.push(el('p','soft','Apartments advertised for rent, best first. Listings from Zillow and Craigslist appear only if the building is on the state\'s stabilized list; the unit itself still needs confirming. Always ask for bedroom sizes.'));
-  if(tab==='new')n.push(el('p','soft','These are leads, not listings. City permits show the apartment is being renovated or combined. Nobody has confirmed that it is for rent, and it may be occupied. Contact the manager and ask.'));
+  if(tab==='new')n.push(el('p','soft','Apartments for rent come first. "Not listed yet" means a city permit shows it is being renovated; nobody has confirmed it is for rent. Buildings are on the stabilized list unless the card says otherwise. Always ask for bedroom sizes.'));
   if(tab==='firm')n.push(el('p','soft','Small neighborhood offices from city and state records. Most have no website. Yes means worth calling.'));
   n.push(...rows.slice(0,limit).map(r=>card(r.o)));if(!rows.length)n.push(el('p','','Nothing here right now.'));
   if(rows.length>limit){const b=el('button','',`Show more (${rows.length-limit} left)`);b.onclick=()=>{limit+=20;draw()};const c=el('div','act');c.append(b);n.push(c)}
@@ -134,6 +133,7 @@ $('add').onclick=async()=>{const text=$('post').value.trim();if(!me){$('addmsg')
     const r=await fetch('data.bin?'+Date.now());if(!r.ok)throw Error('HTTP '+r.status);data=await open(new Uint8Array(await r.arrayBuffer()));
     try{const q=await fetch('zillow.bin?'+Date.now());if(!q.ok)throw Error('HTTP '+q.status);data.z=await open(new Uint8Array(await q.arrayBuffer()));if(Date.now()-new Date(data.z.time)<96*36e5)data.items.push(...data.z.items)}catch(e){console.warn('zillow',e)}
   }catch(e){console.error(e);$('intro').textContent='The page could not load. Check that you have the full link, then try again.';return}
+  {const best={};for(const o of data.items){if(o.kind!=='listing')continue;const m=o.name.toLowerCase().match(/^(\d+)[a-z]?\s+(?:(?:e|w|n|s|east|west|north|south|st|saint)\.?\s+)?(\w+)[^#]*(?:#\s*(.+))?$/),k=m&&m[3]?m[1]+m[2]+m[3].replace(/\W/g,''):o.id;if(!best[k]||(o.photos?.length||0)>(best[k].photos?.length||0)){if(best[k]&&best[k].note&&!o.note)o.note=best[k].note;best[k]=o}else if(o.note&&!best[k].note)best[k].note=o.note}const keep=new Set(Object.values(best));data.items=data.items.filter(o=>o.kind!=='listing'||keep.has(o))}
   store.set('key',key);data.votes.forEach(merge);Object.values(mine).forEach(merge);
   $('intro').textContent='Four times a day this looks for rent-stabilized apartments: what is listed now, tenants handing over their lease, apartments being renovated before anyone lists them, and small neighborhood firms. Say yes, maybe or no, and it learns what we want.';
   $('nav').hidden=$('main').hidden=false;pick();status();draw();
