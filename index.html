@@ -20,6 +20,7 @@ article{padding:22px 0;border-bottom:1px solid var(--rule)}article p{margin:4px 
 .act.main button{flex:1 1 90px;max-width:160px}
 .photos{display:flex;gap:6px;overflow-x:auto;margin-top:10px}.photos img{height:210px;width:auto;flex:none;border-radius:2px;background:var(--rule)}
 textarea{width:100%;min-height:110px;padding:10px;background:none;border:1px solid var(--ink);border-radius:3px}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;vertical-align:top;padding:8px 10px 8px 0;border-bottom:1px solid var(--rule)}ul{margin:4px 0 8px;padding-left:20px}
+dialog{width:min(620px,100vw);max-width:none;max-height:92dvh;overflow-y:auto;margin:auto auto 0;padding:20px;background:var(--bg);color:var(--ink);border:1px solid var(--ink);border-radius:6px 6px 0 0}dialog::backdrop{background:#000a}dialog h2{margin:0 0 4px}dialog textarea{min-height:80px;margin-top:4px;font-size:16px}dialog label{display:block;margin-top:16px;font-weight:600}#whysave{background:var(--ink);color:var(--bg)}@media(min-width:700px){dialog{margin:auto;border-radius:6px}}
 summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}
 </style></head><body>
 <header><h1>Our next place</h1><p id="intro">Loading…</p><p id="status" class="soft"></p>
@@ -36,13 +37,18 @@ summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}
 <p><b>Firms with several buildings:</b> dealbreaker if a court found harassment in any building, or if a third or more of the buildings have a dealbreaker. Caution if any building has a dealbreaker or a caution. Otherwise clear.</p></details>
 <details><summary>What it has learned from your answers</summary><div id="learned"></div></details>
 </main>
+<dialog id="why" aria-labelledby="whyt"><form method="dialog"><h2 id="whyt"></h2><p id="whyn"></p><p id="whyp" class="soft"></p><div id="whyb" class="act"></div>
+<label for="whytext">Anything else?</label><textarea id="whytext" maxlength="500" placeholder="Write it in your own words"></textarea>
+<div class="act main"><button value="save" id="whysave">Save</button><button value="undo">Cancel</button></div></form></dialog>
 <script>
 {
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){console.warn(e);return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){console.warn(e)}}};
 let data,key,aes,topic,me=store.get('me',null),mine=store.get('mine',{}),votes={},tab='new',asking=null,failed=false,limit=20;
 const TABS={new:'To decide',firm:'Local firms',yes:'Yes',maybe:'Maybe',no:'No'};
-const WHY={small:'Too small',dated:'Dated',price:'Overpriced',area:'Wrong area',firm:'Bad landlord or firm',other:'Something else'};
+const WHY={basement:'Basement or below street',light:'Poor light',small:'Bedrooms too small',kitchen:'Not enough kitchen counter space',bath:'Bathroom too small',bathwin:'No window in the bathroom',dated:'Dated finishes',layout:'Bad layout',amen:'Missing laundry, dishwasher or elevator',price:'Overpriced',area:'Wrong area',firm:'Bad landlord or firm',gone:'No longer available',other:'Something else'};
+const WHYFIRM={firm:'Bad reputation or experience',area:'Wrong area',gone:'Nothing available',reply:'No answer',other:'Something else'};
+const whys=v=>[].concat(v.why||[]),said=v=>[whys(v).map(k=>(WHY[k]||WHYFIRM[k]||'').toLowerCase()).filter(Boolean).join(', '),v.note].filter(Boolean).join('. ');
 const BOX='https://temperedangel-next-place-mailbox.hf.space/m/',GRADE={clean:'Clear',mixed:'Caution',bad:'Dealbreaker'};
 const hex=u=>[...new Uint8Array(u)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const ago=t=>{const h=(Date.now()-new Date(t))/36e5;return h<1?'less than an hour ago':h<48?Math.round(h)+' hours ago':Math.round(h/24)+' days ago'};
@@ -65,11 +71,13 @@ const feats=o=>{const f=[],a=(k,l)=>f.push([k,l]);if(o.area)a('area:'+o.area,o.a
   if(o.kind==='permit')a('combine:'+o.combine,o.combine?'combined apartments':'single apartments');
   if(o.beds)a('layout:'+o.beds+'/'+(o.baths||'?'),`${o.beds} bed, ${o.baths||'?'} bath`);
   if(o.price)a('price:'+Math.floor(o.price/400),`rent of $${Math.floor(o.price/400)*400} to $${Math.floor(o.price/400)*400+399}`);
+  if(o.kind!=='firm')a('bldg:'+o.name.split('#')[0].trim().toLowerCase(),o.name.split('#')[0].trim());
+  if(o.duplex_low||/\b(1[a-z]?|gr\w*)$/i.test(o.name.split('#')[1]||'')||/ground floor|first floor/i.test(o.text||''))a('low:1','first or ground floor');
   if(o.record)a('record:'+o.record.grade,'landlord record: '+GRADE[o.record.grade].toLowerCase());
   for(const w of['duplex','furnished','backyard','garden','renovat','new construction','laundry'])if((o.text||'').toLowerCase().includes(w))a('word:'+w,w==='renovat'?'renovated':w);return f};
-const AIM={small:/^(size|layout|combine)/,dated:/^(word|firm|src)/,price:/^price/,area:/^(area|walk)/,firm:/^(firm|record)/};
+const AIM={basement:/^(low|bldg)/,light:/^(low|bldg)/,small:/^(size|combine|bldg)/,kitchen:/^bldg/,bath:/^(bldg|layout)/,bathwin:/^bldg/,dated:/^(word|bldg)/,layout:/^(layout|bldg)/,amen:/^(bldg|word)/,price:/^price/,area:/^(area|walk)/,firm:/^(firm|record)/,gone:/^$/,reply:/^$/};
 const learn=()=>{const W={};for(const v of Object.values(votes)){if(!['yes','maybe','no'].includes(v.v))continue;for(const[k,l]of v.f||[]){const w=W[k]??={y:0,n:0,l,hard:0};
-  if(v.v==='yes')w.y+=1;else if(v.v==='maybe')w.y+=.4;else{const aim=AIM[v.why];w.n+=!aim?.5:aim.test(k)?1.6:.1;if(aim?.test(k))w.hard++}}}
+  if(v.v==='yes')w.y+=1;else if(v.v==='maybe')w.y+=.4;else{const as=whys(v).map(x=>AIM[x]).filter(Boolean),hit=as.some(a=>a.test(k));w.n+=!as.length?.5:hit?1.6:.05;if(hit&&(k.startsWith('area:')?whys(v).includes('area'):whys(v).includes('firm')))w.hard++}}}
   for(const w of Object.values(W))w.s=.9*Math.log((w.y+1)/(w.n+1));return W};
 const base=o=>{let s={clean:.8,mixed:-.5,bad:-2.5}[o.record?.grade]||0;if(o.kind==='firm')return s+Math.min(o.count,12)*.15+(o.both?3:0)+(o.walk?(o.walk<=10?1.5:.6):0)+(o.sqft>=900?1:0)+(['Prospect Lefferts Gardens','Flatbush','East Flatbush','Crown Heights','Bed-Stuy'].includes(o.area)?1:0);
   if(o.walk)s+=o.walk<=15?1.5:o.walk<=25?.3:o.walk<=45?-1:-2.5;
@@ -78,9 +86,15 @@ const base=o=>{let s={clean:.8,mixed:-.5,bad:-2.5}[o.record?.grade]||0;if(o.kind
 const verdict=id=>{const vs=Object.values(votes).filter(v=>v.id===id&&['yes','maybe','no'].includes(v.v));return{vs,v:vs.some(x=>x.v==='no')?'no':vs.some(x=>x.v==='yes')?'yes':vs.length?'maybe':null,own:vs.find(x=>x.who===me)}};
 const out=(o,W)=>feats(o).find(([k])=>W[k]&&((k.startsWith('firm:')&&W[k].hard)||(k.startsWith('area:')&&W[k].hard>=3&&!W[k].y)));
 
-const vote=async(o,v,why)=>{if(!me){$('who').scrollIntoView({block:'center'});return}
-  const x={who:me,id:o.id,v,why:why||null,t:Date.now(),f:feats(o),n:o.name};mine[me+'|'+o.id]=x;store.set('mine',mine);merge(x);asking=v==='no'&&!why?o.id:null;draw();
+const vote=async(o,v,why,note)=>{if(!me){$('who').scrollIntoView({block:'center'});return}
+  const x={who:me,id:o.id,v,why:why?.length?why:null,note:note||null,t:Date.now(),f:feats(o),n:o.name};mine[me+'|'+o.id]=x;store.set('mine',mine);merge(x);draw();
   try{await send([x]);failed=false}catch(e){console.error(e);failed=true}status()};
+/* The reasons panel sits above the list, so re-sorting can never move it away. The No is saved only with this panel, or by closing it. */
+const why=(o,v)=>{if(!me){$('who').scrollIntoView({block:'center'});return}
+  const own=verdict(o.id).own,old=own?.v===v?own:null,D=$('why'),set=new Set(old?whys(old):[]);asking=o.id;
+  $('whyt').textContent=v==='no'?'Why not?':'Add a note';$('whyn').textContent=o.name;$('whyp').textContent=v==='no'?'Pick all that apply. This is what it learns from.':'Both of you can see this.';
+  $('whyb').replaceChildren(...(v==='no'?Object.entries(o.kind==='firm'?WHYFIRM:WHY):[]).map(([k,t])=>{const b=el('button','',t);b.type='button';b.setAttribute('aria-pressed',set.has(k));b.onclick=()=>{set.has(k)?set.delete(k):set.add(k);b.setAttribute('aria-pressed',set.has(k))};return b}));
+  $('whytext').value=old?.note||'';D.onclose=()=>{asking=null;if(D.returnValue==='save'||v==='no'&&!old&&D.returnValue!=='undo')vote(o,v,[...set],$('whytext').value.trim())};D.returnValue='';D.showModal()};
 const ask=o=>o.kind==='permit'
   ?`Hello, I'm writing about ${o.name}${o.apts.length?', apartment '+o.apts.join(' / '):''} in Brooklyn. I understand an apartment there is being renovated, and I'd like to rent it or another 2 bedroom in your buildings. We are two well-qualified applicants and can move quickly. When will it be available, what is the rent, and could you share the floor plan with room dimensions? Thank you.`
   :`Hello, we're looking for a rent-stabilized 2 bedroom, ideally with 2 baths, near Prospect Park, up to $4,000. Do you have anything available or coming up in the next few months${o.homes?.length?', for example at '+o.homes[0].replace(/ \(.*/,''):''}? We are well-qualified and can move quickly. Could you add us to your list? Thank you.`;
@@ -103,16 +117,16 @@ const card=o=>{const a=el('article'),h=el('h3'),d=verdict(o.id);
   else if(o.license)a.append(el('p','','State broker license active, expires '+o.license+'.'));
   const l=el('p');if(o.url&&/^https:\/\//.test(o.url))l.append(link('See the post on '+(o.src.startsWith('Added')?'its site':o.src),o.url));
   if(o.kind==='permit'||o.kind==='firm')l.append(link(o.kind==='firm'?'Find the phone number':'Look at the building','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.kind==='firm'?o.name+' '+o.office:o.name+' Brooklyn NY '+o.zip)));if(o.kind==='permit'){const m=o.name.match(/^(\S+) (.+)$/);if(m)l.append(' · ',link('Landlord\'s other buildings','https://whoownswhat.justfix.org/en/address/BROOKLYN/'+encodeURIComponent(m[1])+'/'+encodeURIComponent(m[2].toUpperCase())))}a.append(l);
-  const others=d.vs.filter(v=>v.who!==me);if(others.length)a.append(el('p','',others.map(v=>`${v.who} said ${v.v}${v.why&&WHY[v.why]?' ('+WHY[v.why].toLowerCase()+')':''}`).join('. ')));
-  const b=el('div','act main');for(const v of['yes','maybe','no']){const x=el('button','',TABS[v]);x.setAttribute('aria-pressed',d.own?.v===v);x.onclick=()=>vote(o,d.own?.v===v?'clear':v);b.append(x)}a.append(b);
-  if(asking===o.id){const w=el('div','act');w.append(el('p','','Why not? This is what it learns from.'));w.firstChild.style.flex='1 1 100%';for(const k in WHY){const x=el('button','',WHY[k]);x.onclick=()=>vote(o,'no',k);w.append(x)}a.append(w)}
+  for(const v of d.vs)a.append(el('p','',`${v.who===me?'You':v.who} said ${v.v}${said(v)?': '+said(v):v.v==='no'?', no reason given':''}`));
+  const b=el('div','act main');for(const v of['yes','maybe','no']){const x=el('button','',TABS[v]);x.setAttribute('aria-pressed',d.own?.v===v);x.onclick=()=>d.own?.v===v?vote(o,'clear'):v==='no'?why(o,v):vote(o,v);b.append(x)}a.append(b);
+  if(d.own){const c=el('div','act'),x=el('button','',d.own.v==='no'?(said(d.own)?'Change why':'Say why'):d.own.note?'Change note':'Add a note');x.onclick=()=>why(o,d.own.v);c.append(x);a.append(c)}
   if(o.kind==='permit'||o.kind==='firm'){const c=el('div','act'),x=el('button','','Copy a message to send');x.onclick=async()=>{try{await navigator.clipboard.writeText(ask(o));x.textContent='Copied'}catch(e){console.error(e);x.textContent='Copy failed'}};c.append(x);a.append(c)}
   return a};
 const status=()=>{const old=Date.now()-new Date(data.time)>13*36e5;$('status').textContent=`Last checked ${ago(data.time)}.`+(old?' It has missed at least one check.':'')+(data.z?` Zillow last checked ${ago(data.z.time)}${Date.now()-new Date(data.z.time)<96*36e5?'':', too old to show'}.`:'')+data.problems.map(p=>' '+p+'.').join('')+(failed?' Your answers are saved on this device but have not been shared yet. It keeps trying while this page is open.':'')};
 const draw=()=>{const W=learn(),score=o=>base(o)+feats(o).reduce((s,[k])=>s+(W[k]?.s||0),0);
   const all=data.items.map(o=>({o,d:verdict(o.id),s:score(o),x:out(o,W)})).sort((a,b)=>b.s-a.s);
-  const inTab=(r,t)=>asking===r.o.id?t===tab:t==='no'?r.d.v==='no':t==='yes'||t==='maybe'?r.d.v===t:r.d.v!=='no'&&!r.d.own&&!r.x&&(t==='firm')===(r.o.kind==='firm');
-  $('nav').replaceChildren(...Object.keys(TABS).map(t=>{const b=el('button','',`${TABS[t]} ${all.filter(r=>inTab(r,t)).length}`);b.setAttribute('aria-pressed',t===tab);b.onclick=()=>{tab=t;asking=null;limit=20;draw();scrollTo(0,$('nav').offsetTop)};return b}));
+  const inTab=(r,t)=>t==='no'?r.d.v==='no':t==='yes'||t==='maybe'?r.d.v===t:r.d.v!=='no'&&!r.d.own&&!r.x&&(t==='firm')===(r.o.kind==='firm');
+  $('nav').replaceChildren(...Object.keys(TABS).map(t=>{const b=el('button','',`${TABS[t]} ${all.filter(r=>inTab(r,t)).length}`);b.setAttribute('aria-pressed',t===tab);b.onclick=()=>{tab=t;limit=20;draw();scrollTo(0,$('nav').offsetTop)};return b}));
   const rows=all.filter(r=>inTab(r,tab)),n=[];
   if(tab==='new')n.push(el('p','soft','Apartments for rent come first. "Not listed yet" means a city permit shows it is being renovated; nobody has confirmed it is for rent. Buildings are on the stabilized list unless the card says otherwise. Always ask for bedroom sizes.'));
   if(tab==='firm')n.push(el('p','soft','Small neighborhood offices from city and state records. Most have no website. Yes means worth calling.'));
@@ -120,7 +134,7 @@ const draw=()=>{const W=learn(),score=o=>base(o)+feats(o).reduce((s,[k])=>s+(W[k
   if(rows.length>limit){const b=el('button','',`Show more (${rows.length-limit} left)`);b.onclick=()=>{limit+=20;draw()};const c=el('div','act');c.append(b);n.push(c)}
   $('list').replaceChildren(...n);
   const L=Object.entries(W).filter(([,w])=>Math.abs(w.s)>.3).sort((a,b)=>b[1].s-a[1].s),hid=all.filter(r=>r.x&&!r.d.v).length,ln=(t,xs)=>{const p=el('p');p.append(el('b','',t+': '),xs.map(([,w])=>w.l).join('; ')||'nothing yet');return p};
-  $('learned').replaceChildren(ln('Moves up',L.filter(([,w])=>w.s>0)),ln('Moves down',L.filter(([,w])=>w.s<0).reverse()),el('p','',`Left out because of your answers: ${hid}.`),el('p','soft','A landlord or firm marked bad is left out from then on. An area is left out after three "Wrong area" answers and no Yes. Buildings ruled out in November never appear.'),el('p','soft','Landlord records come from the city. Private lawsuits, bank liens and money judgments are not in that data, so check the county clerk before signing.'))};
+  $('learned').replaceChildren(ln('Moves up',L.filter(([,w])=>w.s>0)),ln('Moves down',L.filter(([,w])=>w.s<0).reverse()),el('p','',`Left out because of your answers: ${hid}.`),el('p','soft','A landlord or firm marked bad is left out from then on. An area is left out after three "Wrong area" answers and no Yes. Listings rarely mention light, counter space or bathroom windows, so those answers count against other apartments in the same building. Buildings ruled out in November never appear.'),el('p','soft','Landlord records come from the city. Private lawsuits, bank liens and money judgments are not in that data, so check the county clerk before signing.'))};
 const pick=()=>{$('who').hidden=!!me;if(me)return;for(const p of data.people){const b=el('button','',p);b.onclick=()=>{me=p;store.set('me',p);pick();draw()};$('who').append(b)}};
 $('add').onclick=async()=>{const text=$('post').value.trim();if(!me){$('addmsg').textContent='First choose who you are, at the top.';return}if(!text){$('addmsg').textContent='Paste a post first.';return}
   const x={who:me,id:'add:'+Date.now(),v:'add',text,t:Date.now()};mine[me+'|'+x.id]=x;store.set('mine',mine);
