@@ -19,6 +19,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--pin);outline-offset
 article{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:4px 18px;padding:16px 0;border-bottom:1px solid var(--rule);align-items:start}
 .price{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.price s{display:block;font-size:14px;font-weight:400;color:var(--soft)}
 h3{font-size:18px;margin:0;line-height:1.3}article p{margin:2px 0 0;font-size:15px}.new{color:var(--pin);font-weight:700}
+.stage{font-weight:700;line-height:1.3}
 .act{display:flex;gap:8px}
 .tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:620px;font-size:15px}th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid var(--rule)}
 @media(max-width:620px){article{grid-template-columns:96px minmax(0,1fr)}.act{grid-column:2}}
@@ -27,8 +28,9 @@ h3{font-size:18px;margin:0;line-height:1.3}article p{margin:2px 0 0;font-size:15
 <main id="main" hidden>
 <div class="bar"><button id="f22" aria-pressed="false">2 baths only</button><button id="fsaved" aria-pressed="false">Saved only</button><button id="fhid" aria-pressed="false">Show hidden</button><button id="copy">Copy my saved list</button></div>
 <p class="soft" style="margin-top:10px">Save and Hide stay on your own phone or computer. Use Copy to send your picks to each other.</p>
-<h2>In rent-stabilized buildings</h2><p class="soft">The building is on the state's 2024 list. Confirm that the unit itself is stabilized before signing. Photos haven't been checked, so look at finishes and bedroom sizes.</p><div id="yes"></div>
-<h2>Address not given</h2><p class="soft">These fit on price, size and distance, but we can't tell whether they're stabilized. Ask for the address first.</p><div id="maybe"></div>
+<h2>Before they are listed</h2><p class="soft">Apartments in rent-stabilized rental buildings with renovation permits filed in the last five months. Units are often renovated between tenants, so contact the manager, name the apartment and ask when it will be available. Some may still be occupied. Combined apartments come first because they are the largest.</p><div id="pre"></div>
+<h2>Listed now, in rent-stabilized buildings</h2><p class="soft">The building is on the state's 2024 list. Confirm that the unit itself is stabilized before signing. Photos haven't been checked, so look at finishes and bedroom sizes.</p><div id="yes"></div>
+<h2>Listed now, address not given</h2><p class="soft">These fit on price, size and distance, but we can't tell whether they're stabilized. Ask for the address first.</p><div id="maybe"></div>
 <div id="leads"></div>
 </main>
 <script>
@@ -37,34 +39,41 @@ const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElemen
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){console.warn(e);return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){console.warn(e)}}};
 let data,marks=store.get('marks',{});const on={f22:false,fsaved:false,fhid:false};
 const ago=t=>{const h=(Date.now()-new Date(t))/36e5;return h<1?'less than an hour ago':h<48?Math.round(h)+' hours ago':Math.round(h/24)+' days ago'};
+const buttons=(c,id)=>{for(const[k,t]of[['saved','Save'],['hidden','Hide']]){const x=el('button','',t);x.setAttribute('aria-pressed',marks[id]===k);x.onclick=()=>{if(marks[id]===k)delete marks[id];else marks[id]=k;store.set('marks',marks);draw()};c.append(x)}};
 const row=o=>{
   const a=el('article'),p=el('div','price','$'+o.price.toLocaleString());if(o.prev)p.append(el('s','','$'+o.prev.toLocaleString()));
   const b=el('div'),h=el('h3'),l=el('a','',o.name);if(/^https:\/\//.test(o.url))l.href=o.url;l.target='_blank';l.rel='noopener noreferrer';h.append(l);
   const d=el('p','',`${o.beds} bed, ${o.baths??'?'} bath. About ${Math.max(1,Math.round(o.dist*1.3/80))} min walk to the park. ${o.src}.`);
   const f=el('p','soft');if(Date.now()-new Date(o.first)<864e5)f.append(el('span','new','New. '));f.append('Found '+new Date(o.first).toLocaleDateString(undefined,{day:'numeric',month:'short'})+(o.note?'. '+o.note:''));
   b.append(h,d,f);const c=el('div','act');
-  for(const[k,t]of[['saved','Save'],['hidden','Hide']]){const x=el('button','',t);x.setAttribute('aria-pressed',marks[o.url]===k);x.onclick=()=>{if(marks[o.url]===k)delete marks[o.url];else marks[o.url]=k;store.set('marks',marks);draw()};c.append(x)}
+  buttons(c,o.url);
   a.append(p,b,c);return a};
-const draw=()=>{for(const[id,listed]of[['yes',true],['maybe',false]]){
+const lead=o=>{const id='permit:'+o.name,a=el('article'),b=el('div'),h=el('h3','',o.name+(o.apts.length?' #'+o.apts.join(', #'):'')),c=el('div','act');
+  a.append(el('div','stage',o.combine?'Two into one':o.stage.startsWith('Work')?'May be ready':o.stage));
+  const m=el('p');m.append(el('b','','Contact: '),o.contact||'not registered');
+  b.append(h,m,el('p','',o.desc),el('p','soft',`${o.stage}, ${new Date(o.date+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short'})}. ${o.units} units, ${o.zip}.`));
+  buttons(c,id);a.append(b,c);return a};
+const draw=()=>{const P=data.permits.filter(o=>{const k=marks['permit:'+o.name];return(!on.fsaved||k==='saved')&&(on.fhid||k!=='hidden')});$('pre').replaceChildren(...(P.length?P.map(lead):[el('p','soft','Nothing here right now.')]));
+for(const[id,listed]of[['yes',true],['maybe',false]]){
   const r=data.items.filter(o=>o.listed===listed&&(!on.f22||o.baths>=2)&&(!on.fsaved||marks[o.url]==='saved')&&(on.fhid||marks[o.url]!=='hidden')).map(row);
   $(id).replaceChildren(...(r.length?r:[el('p','soft','Nothing here right now.')]))}};
 for(const k in on)$(k).onclick=()=>{on[k]=!on[k];$(k).setAttribute('aria-pressed',on[k]);draw()};
-$('copy').onclick=async()=>{const s=data.items.filter(o=>marks[o.url]==='saved').map(o=>`${o.name}, $${o.price}, ${o.beds} bed: ${o.url}`).join('\n');
+$('copy').onclick=async()=>{const s=[...data.permits.filter(o=>marks['permit:'+o.name]==='saved').map(o=>`${o.name}${o.apts.length?' #'+o.apts.join(', #'):''}, not listed yet. Contact: ${o.contact}`),...data.items.filter(o=>marks[o.url]==='saved').map(o=>`${o.name}, $${o.price}, ${o.beds} bed: ${o.url}`)].join('\n');
   try{if(!s)throw 0;await navigator.clipboard.writeText(s);$('copy').textContent='Copied'}catch(e){$('copy').textContent=s?'Copy failed':'Nothing saved yet'}setTimeout(()=>$('copy').textContent='Copy my saved list',2000)};
 (async()=>{
   const hash=location.hash.slice(1),key=/^[0-9a-f]{64}$/.test(hash)?hash:store.get('key','');
   if(!key){$('intro').textContent='This page needs its full link. Ask for the link again.';return}
+  let z=null;
   try{
-    const r=await fetch('data.bin?'+Date.now());if(!r.ok)throw Error('HTTP '+r.status);
-    const buf=new Uint8Array(await r.arrayBuffer()),raw=Uint8Array.from(key.match(/../g),x=>parseInt(x,16));
-    const k=await crypto.subtle.importKey('raw',raw,'AES-CBC',false,['decrypt']);
-    data=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-CBC',iv:buf.slice(0,16)},k,buf.slice(16))));
+    const raw=Uint8Array.from(key.match(/../g),x=>parseInt(x,16)),k=await crypto.subtle.importKey('raw',raw,'AES-CBC',false,['decrypt']);
+    const load=async f=>{const r=await fetch(f+'?'+Date.now());if(!r.ok)throw Error(f+' HTTP '+r.status);const u=new Uint8Array(await r.arrayBuffer());return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-CBC',iv:u.slice(0,16)},k,u.slice(16))))};
+    data=await load('data.bin');try{z=await load('zillow.bin')}catch(e){console.warn(e)}
   }catch(e){console.error(e);$('intro').textContent='The page could not load. Check that you have the full link, then try again.';return}
+  if(z)data.items=[...data.items,...z.items].sort((a,b)=>a.rank-b.rank||a.price-b.price);
   store.set('key',key);
-  $('intro').textContent='Every six hours this checks Zillow and Craigslist for apartments of 2 or more bedrooms, up to $4,000, near Prospect Park. It then matches each address to the state list of rent-stabilized buildings. 2 bed, 2 bath places come first.';
-  const s=data.status,old=Date.now()-new Date(s.time)>13*36e5,miss=[!s.zillow&&'Zillow',!s.craigslist&&'Craigslist'].filter(Boolean);
-  $('status').textContent=`Last checked ${ago(s.time)}.`+(old?' It has missed at least one check, so this may be out of date.':'')+(miss.length?` ${miss.join(' and ')} returned nothing last time.`:s.failures?` ${s.failures} searches failed last time.`:'');
-  $('leads').innerHTML='<h2>Worth calling before they are listed</h2><p>Researched by hand on 14 to 21 November from city permits and landlord records. This part does not update, so check that each one is still current.</p>'+data.leads.map(l=>`<h2>${l.head}</h2>${l.html}`).join('');
+  $('intro').textContent='Four times a day this looks for our next apartment near Prospect Park, Fort Greene, Clinton Hill and Bed-Stuy. It reads city permits to find stabilized apartments before they are listed, then checks what is on the market now: 2 or more bedrooms, up to $4,000, near Prospect Park.';
+  $('status').textContent=`Last checked ${ago(data.time)}.`+(Date.now()-new Date(data.time)>13*36e5?' It has missed at least one check, so this may be out of date.':'')+(data.problems.length?' '+data.problems.join('. ')+'.':'')+(z?` Zillow last checked ${ago(z.time)}.`:' Zillow is not included right now.');
+  $('leads').innerHTML='<p style="margin-top:44px" class="soft">The list below was researched by hand in November and does not update.</p>'+data.leads.map(l=>`<h2>${l.head}</h2>${l.html}`).join('');
   $('main').hidden=false;draw();
 })();
 }
