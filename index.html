@@ -74,7 +74,7 @@ const learn=()=>{const W={};for(const v of Object.values(votes)){if(!['yes','may
 const base=o=>{let s={clean:.8,mixed:-.5,bad:-2.5}[o.record?.grade]||0;if(o.kind==='firm')return s+Math.min(o.count,12)*.15+(o.both?3:0)+(o.walk?(o.walk<=10?1.5:.6):0)+(o.sqft>=900?1:0)+(['Prospect Lefferts Gardens','Flatbush','East Flatbush','Crown Heights','Bed-Stuy'].includes(o.area)?1:0);
   if(o.walk)s+=o.walk<=15?1.5:o.walk<=25?.3:o.walk<=45?-1:-2.5;
   if(o.kind==='permit'){s+=(o.combine?2.5:0)+(o.ready?1.5:0)+(o.apts.length?.3:0);if(!o.combine)s+=o.sqft>=1000?1.5:o.sqft>=850?.8:o.sqft<720?-.8:0}
-  else{s+=7.2+(o.baths>=2?1.5:-.5)+(/duplex|split.level|loft/i.test(o.text)?1:0)+(o.stab==='yes'?2:o.stab==='says'?1.2:o.stab==='no'?-2:-1)+(/furnished/i.test(o.text)?-1:0)+(o.price&&o.price<=3300?.5:0)+(o.src.startsWith('Added')?4:0)}return s};
+  else{s+=7.2+(o.baths>=2?1.5:-.5)+(/duplex|split.level|loft/i.test(o.text)?1:0)+(o.stab==='yes'?2:o.stab==='says'?1.2:o.stab==='no'?-2:-1)+(/furnished/i.test(o.text)?-1:0)+(o.price&&o.price<=3300?.5:0)+(o.over?-.5:0)+(o.src.startsWith('Added')?4:0)}return s};
 const verdict=id=>{const vs=Object.values(votes).filter(v=>v.id===id&&['yes','maybe','no'].includes(v.v));return{vs,v:vs.some(x=>x.v==='no')?'no':vs.some(x=>x.v==='yes')?'yes':vs.length?'maybe':null,own:vs.find(x=>x.who===me)}};
 const out=(o,W)=>feats(o).find(([k])=>W[k]&&((k.startsWith('firm:')&&W[k].hard)||(k.startsWith('area:')&&W[k].hard>=3&&!W[k].y)));
 
@@ -87,7 +87,7 @@ const ask=o=>o.kind==='permit'
 const link=(t,u)=>{const a=el('a','',t);a.href=u;a.target='_blank';a.rel='noopener noreferrer';return a};
 const card=o=>{const a=el('article'),h=el('h3'),d=verdict(o.id);
   h.textContent=o.name+(o.apts?.length?' #'+o.apts.join(', #'):'')+(o.price?', $'+o.price.toLocaleString():'');a.append(h);
-  const tags=[o.kind==='permit'?'Not listed yet':o.kind==='firm'?'':'Listed now'].filter(Boolean);if(o.combine)tags.push('Two apartments becoming one');if(o.ready)tags.push('Work finished');if(o.both)tags.push('Shares an office with a building manager');if(o.kind==='handoff'||o.kind==='listing')tags.push({yes:'In a rent-stabilized building',says:'Ad says rent-stabilized',ask:'Stabilization not stated, ask first',no:'Not on the stabilized list'}[o.stab]);
+  const tags=[o.kind==='permit'?'Not listed yet':o.kind==='firm'?'':'Listed now'].filter(Boolean);if(o.over)tags.push('Over $4,000, shown because it fits everything else');if(o.combine)tags.push('Two apartments becoming one');if(o.ready)tags.push('Work finished');if(o.both)tags.push('Shares an office with a building manager');if(o.kind==='handoff'||o.kind==='listing')tags.push({yes:'In a rent-stabilized building',says:'Ad says rent-stabilized',ask:'Stabilization not stated, ask first',no:'Not on the stabilized list'}[o.stab]);
   if(tags.length)a.append(el('p','tag',tags.join('. ')));
   const facts=[o.area];if(o.walk)facts.push(o.kind==='firm'?`nearest building ${o.walk} min walk from the park`:`about ${o.walk} min walk to the park`);if(o.beds)facts.push(`${o.beds} bed${o.baths?', '+o.baths+' bath':''}`);if(o.sqft)facts.push(`apartments average ${o.sqft.toLocaleString()} sq ft`);
   if(o.count)facts.push(`manages ${o.count} stabilized buildings near the park`);if(o.kind==='firm'&&!o.count)facts.push(o.staff?`${o.staff+1} licensed people`:'one-person office');if(o.units)facts.push(`${o.units} units`);
