@@ -19,7 +19,8 @@ article{padding:22px 0;border-bottom:1px solid var(--rule)}article p{margin:4px 
 .tag{color:var(--pin);font-weight:700}.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .act.main button{flex:1 1 90px;max-width:160px}
 .photos{display:flex;gap:6px;overflow-x:auto;margin-top:10px}.photos img{height:210px;width:auto;flex:none;border-radius:2px;background:var(--rule)}
-textarea{width:100%;min-height:110px;padding:10px;background:none;border:1px solid var(--ink);border-radius:3px}summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}
+textarea{width:100%;min-height:110px;padding:10px;background:none;border:1px solid var(--ink);border-radius:3px}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;vertical-align:top;padding:8px 10px 8px 0;border-bottom:1px solid var(--rule)}ul{margin:4px 0 8px;padding-left:20px}
+summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}
 </style></head><body>
 <header><h1>Our next place</h1><p id="intro">Loading…</p><p id="status" class="soft"></p>
 <div id="who" class="act" hidden><p style="flex:1 1 100%">Who is using this phone or computer?</p></div></header>
@@ -27,6 +28,12 @@ textarea{width:100%;min-height:110px;padding:10px;background:none;border:1px sol
 <main id="main" hidden>
 <div id="list"></div>
 <details id="addbox"><summary>Add a post from Facebook, Reddit or anywhere else</summary><p class="soft">Paste the whole post, with the address if it has one. The next check looks the building up on the state's stabilized list.</p><label for="post">Post</label><textarea id="post" maxlength="1200"></textarea><div class="act"><button id="add">Add it</button><span id="addmsg" role="status"></span></div></details>
+<details><summary>How landlords are graded</summary>
+<p>The grade uses only what a city inspector, a city agency or a court confirmed. Complaints and tenant lawsuits are shown but never counted, because anyone can file one. We also show how many different apartments complained, so you can tell one unhappy tenant from a whole building.</p>
+<p><b>Dealbreaker: any one of these</b></p><ul><li>A court found that tenants were harassed.</li><li>The building is on the city's list of worst-maintained buildings.</li><li>Inspectors confirmed no heat, hot water, gas or electricity, and it is still open past the repair deadline.</li><li>Inspectors confirmed no heat or hot water on 3 or more different days in 2 years.</li></ul>
+<p><b>Caution: any one of these, and no dealbreaker</b></p><ul><li>Inspectors confirmed no heat or hot water on 1 or 2 days in 2 years.</li><li>Another violation the city calls immediately hazardous, such as lead paint, rats, mold or broken fire doors, from the last 3 years and past its repair deadline.</li><li>The landlord told the city repairs were done when they were not.</li><li>The landlord lost a housing court case in the last 5 years.</li><li>$5,000 or more in unpaid building fines.</li><li>City notices for unpaid property debt since 2024.</li><li>The building's city registration has expired.</li></ul>
+<p><b>Clear:</b> none of the above.</p>
+<p><b>Firms with several buildings:</b> dealbreaker if a court found harassment in any building, or if a third or more of the buildings have a dealbreaker. Caution if any building has a dealbreaker or a caution. Otherwise clear.</p></details>
 <details><summary>What it has learned from your answers</summary><div id="learned"></div></details>
 </main>
 <script>
@@ -36,7 +43,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e)
 let data,key,aes,topic,me=store.get('me',null),mine=store.get('mine',{}),votes={},tab='new',asking=null,failed=false,limit=20;
 const TABS={new:'To decide',firm:'Local firms',yes:'Yes',maybe:'Maybe',no:'No'};
 const WHY={small:'Too small',dated:'Dated',price:'Overpriced',area:'Wrong area',firm:'Bad landlord or firm',other:'Something else'};
-const BOX='https://temperedangel-next-place-mailbox.hf.space/m/',GRADE={clean:'Few problems',mixed:'Some problems',bad:'Serious problems'};
+const BOX='https://temperedangel-next-place-mailbox.hf.space/m/',GRADE={clean:'Clear',mixed:'Caution',bad:'Dealbreaker'};
 const hex=u=>[...new Uint8Array(u)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const ago=t=>{const h=(Date.now()-new Date(t))/36e5;return h<1?'less than an hour ago':h<48?Math.round(h)+' hours ago':Math.round(h/24)+' days ago'};
 
@@ -89,7 +96,10 @@ const card=o=>{const a=el('article'),h=el('h3'),d=verdict(o.id);
   if(o.kind==='permit'){const p=el('p');p.append(el('b','','Contact: '),o.contact||'not registered');a.append(p,el('p','soft',`${o.stage}, ${new Date(o.date+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short'})}. ${o.text}`))}
   else if(o.kind==='firm'){const p=el('p');p.append(el('b','','Office: '),[o.person!==o.name?o.person:'',o.office].filter(Boolean).join(', '));a.append(p);if(o.homes.length)a.append(el('p','soft','Buildings: '+o.homes.join(', ')))}
   else{a.append(el('p','soft',o.text.slice(0,320)+(o.text.length>320?'…':'')));if(o.when)a.append(el('p','soft',`Available ${o.when}${o.until?' to '+o.until:''}`))}
-  if(o.record){const p=el('p');p.append(el('b',o.record.grade==='bad'?'tag':'','Landlord record: '+GRADE[o.record.grade]+'. '),o.record.facts.length?o.record.facts.join(', ')+` (${o.record.units.toLocaleString()} apartments).`:'Nothing found in the city records checked.');a.append(p)}
+  if(o.record){const r=o.record,D=el('details'),many=r.total>1,ul=(t,xs)=>{if(!xs.length)return;D.append(el('p','',t));const u=el('ul');xs.forEach(x=>u.append(el('li','',x)));D.append(u)};
+    const why=many?(r.broken||r.careful?`${r.broken} of ${r.total} buildings have a dealbreaker, ${r.careful} more need caution`:`nothing confirmed in ${r.total} buildings`):[...r.bad,...r.care][0]||'nothing confirmed against this building';
+    D.append(el('summary',r.grade==='bad'?'tag':'',`Landlord: ${GRADE[r.grade]}. ${why}`));ul('Dealbreakers, confirmed by the city or a court:',r.bad);ul('Reasons for caution, confirmed by the city or a court:',r.care);ul('Complaints and claims, not confirmed and not counted in the grade:',r.claims);
+    if(!r.bad.length&&!r.care.length&&!r.claims.length)D.append(el('p','','Nothing found in the city records checked.'));a.append(D)}
   else if(o.license)a.append(el('p','','State broker license active, expires '+o.license+'.'));
   const l=el('p');if(o.url&&/^https:\/\//.test(o.url))l.append(link('See the post on '+(o.src.startsWith('Added')?'its site':o.src),o.url));
   if(o.kind!=='handoff')l.append(link(o.kind==='firm'?'Find the phone number':'Look at the building','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.kind==='firm'?o.name+' '+o.office:o.name+' Brooklyn NY '+o.zip)));if(o.kind==='permit'){const m=o.name.match(/^(\S+) (.+)$/);if(m)l.append(' · ',link('Landlord\'s other buildings','https://whoownswhat.justfix.org/en/address/BROOKLYN/'+encodeURIComponent(m[1])+'/'+encodeURIComponent(m[2].toUpperCase())))}a.append(l);
@@ -110,7 +120,7 @@ const draw=()=>{const W=learn(),score=o=>base(o)+feats(o).reduce((s,[k])=>s+(W[k
   if(rows.length>limit){const b=el('button','',`Show more (${rows.length-limit} left)`);b.onclick=()=>{limit+=20;draw()};const c=el('div','act');c.append(b);n.push(c)}
   $('list').replaceChildren(...n);
   const L=Object.entries(W).filter(([,w])=>Math.abs(w.s)>.3).sort((a,b)=>b[1].s-a[1].s),hid=all.filter(r=>r.x&&!r.d.v).length,ln=(t,xs)=>{const p=el('p');p.append(el('b','',t+': '),xs.map(([,w])=>w.l).join('; ')||'nothing yet');return p};
-  $('learned').replaceChildren(ln('Moves up',L.filter(([,w])=>w.s>0)),ln('Moves down',L.filter(([,w])=>w.s<0).reverse()),el('p','',`Left out because of your answers: ${hid}.`),el('p','soft','A landlord or firm marked bad is left out from then on. An area is left out after three "Wrong area" answers and no Yes. Buildings ruled out in November never appear.'),el('p','soft','Landlord records come from the city: housing violations, heat and other complaints, housing court, evictions, building fines, unpaid property debt and registration. Private lawsuits, bank liens and money judgments are not in that data, so check the county clerk before signing.'))};
+  $('learned').replaceChildren(ln('Moves up',L.filter(([,w])=>w.s>0)),ln('Moves down',L.filter(([,w])=>w.s<0).reverse()),el('p','',`Left out because of your answers: ${hid}.`),el('p','soft','A landlord or firm marked bad is left out from then on. An area is left out after three "Wrong area" answers and no Yes. Buildings ruled out in November never appear.'),el('p','soft','Landlord records come from the city. Private lawsuits, bank liens and money judgments are not in that data, so check the county clerk before signing.'))};
 const pick=()=>{$('who').hidden=!!me;if(me)return;for(const p of data.people){const b=el('button','',p);b.onclick=()=>{me=p;store.set('me',p);pick();draw()};$('who').append(b)}};
 $('add').onclick=async()=>{const text=$('post').value.trim();if(!me){$('addmsg').textContent='First choose who you are, at the top.';return}if(!text){$('addmsg').textContent='Paste a post first.';return}
   const x={who:me,id:'add:'+Date.now(),v:'add',text,t:Date.now()};mine[me+'|'+x.id]=x;store.set('mine',mine);
