@@ -14,6 +14,7 @@ jobs:
     env:
       TZ: America/New_York
       PAGE_KEY: ${{ secrets.PAGE_KEY }}
+      REDDIT_FEED: ${{ secrets.REDDIT_FEED }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
