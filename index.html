@@ -48,7 +48,8 @@ let data,key,aes,topic,me=store.get('me',null),mine=store.get('mine',{}),votes={
 const TABS={new:'To decide',firm:'Local firms',yes:'Yes',maybe:'Maybe',no:'No'};
 const WHY={basement:'Basement or below street',light:'Poor light',small:'Bedrooms too small',kitchen:'Not enough kitchen counter space',bath:'Bathroom too small',bathwin:'No window in the bathroom',dated:'Dated finishes',layout:'Bad layout',amen:'Missing laundry, dishwasher or elevator',price:'Overpriced',area:'Wrong area',firm:'Bad landlord or firm',gone:'No longer available',other:'Something else'};
 const WHYFIRM={firm:'Bad reputation or experience',area:'Wrong area',gone:'Nothing available',reply:'No answer',other:'Something else'};
-const whys=v=>[].concat(v.why||[]),said=v=>[whys(v).map(k=>(WHY[k]||WHYFIRM[k]||'').toLowerCase()).filter(Boolean).join(', '),v.note].filter(Boolean).join('. ');
+/* Three basement places were turned down before reasons saved reliably. */
+const LOWIDS=/(465015860|2078325564|2078538805)_zpid/,whys=v=>v.v==='no'&&!v.why&&LOWIDS.test(v.id)?['basement']:[].concat(v.why||[]),said=v=>[whys(v).map(k=>(WHY[k]||WHYFIRM[k]||'').toLowerCase()).filter(Boolean).join(', '),v.note].filter(Boolean).join('. ');
 const BOX='https://temperedangel-next-place-mailbox.hf.space/m/',GRADE={clean:'Clear',mixed:'Caution',bad:'Dealbreaker'};
 const hex=u=>[...new Uint8Array(u)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const ago=t=>{const h=(Date.now()-new Date(t))/36e5;return h<1?'less than an hour ago':h<48?Math.round(h)+' hours ago':Math.round(h/24)+' days ago'};
