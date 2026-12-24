@@ -40,8 +40,8 @@ summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}
 {
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){console.warn(e);return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){console.warn(e)}}};
-let data,key,aes,topic,me=store.get('me',null),mine=store.get('mine',{}),votes={},tab='new',asking=null,failed=false,limit=20;
-const TABS={new:'To decide',firm:'Local firms',yes:'Yes',maybe:'Maybe',no:'No'};
+let data,key,aes,topic,me=store.get('me',null),mine=store.get('mine',{}),votes={},tab='live',asking=null,failed=false,limit=20;
+const TABS={live:'Listed now',new:'Not listed yet',firm:'Local firms',yes:'Yes',maybe:'Maybe',no:'No'};
 const WHY={small:'Too small',dated:'Dated',price:'Overpriced',area:'Wrong area',firm:'Bad landlord or firm',other:'Something else'};
 const BOX='https://temperedangel-next-place-mailbox.hf.space/m/',GRADE={clean:'Clear',mixed:'Caution',bad:'Dealbreaker'};
 const hex=u=>[...new Uint8Array(u)].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -87,7 +87,7 @@ const ask=o=>o.kind==='permit'
 const link=(t,u)=>{const a=el('a','',t);a.href=u;a.target='_blank';a.rel='noopener noreferrer';return a};
 const card=o=>{const a=el('article'),h=el('h3'),d=verdict(o.id);
   h.textContent=o.name+(o.apts?.length?' #'+o.apts.join(', #'):'')+(o.price?', $'+o.price.toLocaleString():'');a.append(h);
-  const tags=[];if(o.combine)tags.push('Two apartments becoming one');if(o.ready)tags.push('Work finished');if(o.both)tags.push('Shares an office with a building manager');if(o.kind==='handoff')tags.push({yes:'In a rent-stabilized building',says:'Ad says rent-stabilized',ask:'Stabilization not stated, ask first',no:'Not on the stabilized list'}[o.stab]);
+  const tags=[];if(o.combine)tags.push('Two apartments becoming one');if(o.ready)tags.push('Work finished');if(o.both)tags.push('Shares an office with a building manager');if(o.kind==='handoff'||o.kind==='listing')tags.push({yes:'In a rent-stabilized building',says:'Ad says rent-stabilized',ask:'Stabilization not stated, ask first',no:'Not on the stabilized list'}[o.stab]);
   if(tags.length)a.append(el('p','tag',tags.join('. ')));
   const facts=[o.area];if(o.walk)facts.push(o.kind==='firm'?`nearest building ${o.walk} min walk from the park`:`about ${o.walk} min walk to the park`);if(o.beds)facts.push(`${o.beds} bed${o.baths?', '+o.baths+' bath':''}`);if(o.sqft)facts.push(`apartments average ${o.sqft.toLocaleString()} sq ft`);
   if(o.count)facts.push(`manages ${o.count} stabilized buildings near the park`);if(o.kind==='firm'&&!o.count)facts.push(o.staff?`${o.staff+1} licensed people`:'one-person office');if(o.units)facts.push(`${o.units} units`);
@@ -95,26 +95,27 @@ const card=o=>{const a=el('article'),h=el('h3'),d=verdict(o.id);
   if(o.photos?.length){const p=el('div','photos');for(const u of o.photos)if(/^https:\/\//.test(u)){const i=el('img');i.loading='lazy';i.alt='Photo from the post';i.src=u;p.append(i)}a.append(p)}
   if(o.kind==='permit'){const p=el('p');p.append(el('b','','Contact: '),o.contact||'not registered');a.append(p,el('p','soft',`${o.stage}, ${new Date(o.date+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short'})}. ${o.text}`))}
   else if(o.kind==='firm'){const p=el('p');p.append(el('b','','Office: '),[o.person!==o.name?o.person:'',o.office].filter(Boolean).join(', '));a.append(p);if(o.homes.length)a.append(el('p','soft','Buildings: '+o.homes.join(', ')))}
-  else{a.append(el('p','soft',o.text.slice(0,320)+(o.text.length>320?'…':'')));if(o.when)a.append(el('p','soft',`Available ${o.when}${o.until?' to '+o.until:''}`))}
+  else{if(o.note)a.append(el('p','',o.note));if(o.prev&&o.prev!==o.price)a.append(el('p','',`Was $${o.prev.toLocaleString()}.`));if(o.text)a.append(el('p','soft',o.text.slice(0,320)+(o.text.length>320?'…':'')));if(o.when)a.append(el('p','soft',`Available ${o.when}${o.until?' to '+o.until:''}`))}
   if(o.record){const r={bad:[],care:[],claims:[],...o.record},D=el('details'),many=r.total>1,ul=(t,xs)=>{if(!xs.length)return;D.append(el('p','',t));const u=el('ul');xs.forEach(x=>u.append(el('li','',x)));D.append(u)};
     const why=many?(r.broken||r.careful?`${r.broken} of ${r.total} buildings have a dealbreaker, ${r.careful} more need caution`:`nothing confirmed in ${r.total} buildings`):[...r.bad,...r.care][0]||'nothing confirmed against this building';
     D.append(el('summary',r.grade==='bad'?'tag':'',`Landlord: ${GRADE[r.grade]}. ${why}`));ul('Dealbreakers, confirmed by the city or a court:',r.bad);ul('Reasons for caution, confirmed by the city or a court:',r.care);ul('Complaints and claims, not confirmed and not counted in the grade:',r.claims);
     if(!r.bad.length&&!r.care.length&&!r.claims.length)D.append(el('p','','Nothing found in the city records checked.'));a.append(D)}
   else if(o.license)a.append(el('p','','State broker license active, expires '+o.license+'.'));
   const l=el('p');if(o.url&&/^https:\/\//.test(o.url))l.append(link('See the post on '+(o.src.startsWith('Added')?'its site':o.src),o.url));
-  if(o.kind!=='handoff')l.append(link(o.kind==='firm'?'Find the phone number':'Look at the building','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.kind==='firm'?o.name+' '+o.office:o.name+' Brooklyn NY '+o.zip)));if(o.kind==='permit'){const m=o.name.match(/^(\S+) (.+)$/);if(m)l.append(' · ',link('Landlord\'s other buildings','https://whoownswhat.justfix.org/en/address/BROOKLYN/'+encodeURIComponent(m[1])+'/'+encodeURIComponent(m[2].toUpperCase())))}a.append(l);
+  if(o.kind==='permit'||o.kind==='firm')l.append(link(o.kind==='firm'?'Find the phone number':'Look at the building','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.kind==='firm'?o.name+' '+o.office:o.name+' Brooklyn NY '+o.zip)));if(o.kind==='permit'){const m=o.name.match(/^(\S+) (.+)$/);if(m)l.append(' · ',link('Landlord\'s other buildings','https://whoownswhat.justfix.org/en/address/BROOKLYN/'+encodeURIComponent(m[1])+'/'+encodeURIComponent(m[2].toUpperCase())))}a.append(l);
   const others=d.vs.filter(v=>v.who!==me);if(others.length)a.append(el('p','',others.map(v=>`${v.who} said ${v.v}${v.why&&WHY[v.why]?' ('+WHY[v.why].toLowerCase()+')':''}`).join('. ')));
   const b=el('div','act main');for(const v of['yes','maybe','no']){const x=el('button','',TABS[v]);x.setAttribute('aria-pressed',d.own?.v===v);x.onclick=()=>vote(o,d.own?.v===v?'clear':v);b.append(x)}a.append(b);
   if(asking===o.id){const w=el('div','act');w.append(el('p','','Why not? This is what it learns from.'));w.firstChild.style.flex='1 1 100%';for(const k in WHY){const x=el('button','',WHY[k]);x.onclick=()=>vote(o,'no',k);w.append(x)}a.append(w)}
-  if(o.kind!=='handoff'){const c=el('div','act'),x=el('button','','Copy a message to send');x.onclick=async()=>{try{await navigator.clipboard.writeText(ask(o));x.textContent='Copied'}catch(e){console.error(e);x.textContent='Copy failed'}};c.append(x);a.append(c)}
+  if(o.kind==='permit'||o.kind==='firm'){const c=el('div','act'),x=el('button','','Copy a message to send');x.onclick=async()=>{try{await navigator.clipboard.writeText(ask(o));x.textContent='Copied'}catch(e){console.error(e);x.textContent='Copy failed'}};c.append(x);a.append(c)}
   return a};
-const status=()=>{const old=Date.now()-new Date(data.time)>13*36e5;$('status').textContent=`Last checked ${ago(data.time)}.`+(old?' It has missed at least one check.':'')+data.problems.map(p=>' '+p+'.').join('')+(failed?' Your answers are saved on this device but have not been shared yet. It keeps trying while this page is open.':'')};
+const status=()=>{const old=Date.now()-new Date(data.time)>13*36e5;$('status').textContent=`Last checked ${ago(data.time)}.`+(old?' It has missed at least one check.':'')+(data.z?` Zillow last checked ${ago(data.z.time)}${Date.now()-new Date(data.z.time)<96*36e5?'':', too old to show'}.`:'')+data.problems.map(p=>' '+p+'.').join('')+(failed?' Your answers are saved on this device but have not been shared yet. It keeps trying while this page is open.':'')};
 const draw=()=>{const W=learn(),score=o=>base(o)+feats(o).reduce((s,[k])=>s+(W[k]?.s||0),0);
   const all=data.items.map(o=>({o,d:verdict(o.id),s:score(o),x:out(o,W)})).sort((a,b)=>b.s-a.s);
-  const inTab=(r,t)=>asking===r.o.id?t===tab:t==='no'?r.d.v==='no':t==='yes'||t==='maybe'?r.d.v===t:r.d.v!=='no'&&!r.d.own&&!r.x&&(t==='firm')===(r.o.kind==='firm');
+  const inTab=(r,t)=>asking===r.o.id?t===tab:t==='no'?r.d.v==='no':t==='yes'||t==='maybe'?r.d.v===t:r.d.v!=='no'&&!r.d.own&&!r.x&&t===(r.o.kind==='firm'?'firm':r.o.kind==='permit'?'new':'live');
   $('nav').replaceChildren(...Object.keys(TABS).map(t=>{const b=el('button','',`${TABS[t]} ${all.filter(r=>inTab(r,t)).length}`);b.setAttribute('aria-pressed',t===tab);b.onclick=()=>{tab=t;asking=null;limit=20;draw();scrollTo(0,$('nav').offsetTop)};return b}));
   const rows=all.filter(r=>inTab(r,tab)),n=[];
-  if(tab==='new')n.push(el('p','soft','Best first. City permits show apartments being renovated or combined, so most are not advertised yet and some may be occupied. Always ask for bedroom sizes.'));
+  if(tab==='live')n.push(el('p','soft','Apartments advertised for rent, best first. Listings from Zillow and Craigslist appear only if the building is on the state\'s stabilized list; the unit itself still needs confirming. Always ask for bedroom sizes.'));
+  if(tab==='new')n.push(el('p','soft','These are leads, not listings. City permits show the apartment is being renovated or combined. Nobody has confirmed that it is for rent, and it may be occupied. Contact the manager and ask.'));
   if(tab==='firm')n.push(el('p','soft','Small neighborhood offices from city and state records. Most have no website. Yes means worth calling.'));
   n.push(...rows.slice(0,limit).map(r=>card(r.o)));if(!rows.length)n.push(el('p','','Nothing here right now.'));
   if(rows.length>limit){const b=el('button','',`Show more (${rows.length-limit} left)`);b.onclick=()=>{limit+=20;draw()};const c=el('div','act');c.append(b);n.push(c)}
@@ -131,9 +132,10 @@ $('add').onclick=async()=>{const text=$('post').value.trim();if(!me){$('addmsg')
   try{aes=await crypto.subtle.importKey('raw',Uint8Array.from(key.match(/../g),x=>parseInt(x,16)),'AES-CBC',false,['encrypt','decrypt']);
     topic=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('votes:'+key))).slice(0,40);
     const r=await fetch('data.bin?'+Date.now());if(!r.ok)throw Error('HTTP '+r.status);data=await open(new Uint8Array(await r.arrayBuffer()));
+    try{const q=await fetch('zillow.bin?'+Date.now());if(!q.ok)throw Error('HTTP '+q.status);data.z=await open(new Uint8Array(await q.arrayBuffer()));if(Date.now()-new Date(data.z.time)<96*36e5)data.items.push(...data.z.items)}catch(e){console.warn('zillow',e)}
   }catch(e){console.error(e);$('intro').textContent='The page could not load. Check that you have the full link, then try again.';return}
   store.set('key',key);data.votes.forEach(merge);Object.values(mine).forEach(merge);
-  $('intro').textContent='Four times a day this digs for rent-stabilized apartments that are not on the big listing sites: city renovation permits, tenants handing over their lease, and small neighborhood firms. Say yes, maybe or no, and it learns what we want.';
+  $('intro').textContent='Four times a day this looks for rent-stabilized apartments: what is listed now, tenants handing over their lease, apartments being renovated before anyone lists them, and small neighborhood firms. Say yes, maybe or no, and it learns what we want.';
   $('nav').hidden=$('main').hidden=false;pick();status();draw();
   votes={};data.votes.forEach(merge);await sync();Object.values(mine).forEach(merge);draw();
   setInterval(async()=>{if(document.hidden||asking)return;const n=Object.values(votes).reduce((s,v)=>s+v.t,0);await sync();if(n!==Object.values(votes).reduce((s,v)=>s+v.t,0))draw()},60000);

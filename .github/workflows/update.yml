@@ -30,7 +30,7 @@ jobs:
           (umask 077; printf %s "$PAGE_KEY" > "$W/monitor/page.key")
           # details go to an encrypted log, because this repository's logs are public
           ok=1; python3 -I "$W/monitor/publish.py" --cloud > "$W/monitor/cloud.log" 2>&1 || ok=0
-          (cd "$W" && find monitor -maxdepth 1 \( -name votes.json -o -name first.json -o -name lp.json -o -name reddit.json -o -name cloud.log \) -print0 | tar czf - --null -T -) | enc state.bin
+          (cd "$W" && find monitor -maxdepth 1 \( -name votes.json -o -name first.json -o -name lp.json -o -name reddit.json -o -name seen.json -o -name listings.json -o -name cloud.log \) -print0 | tar czf - --null -T -) | enc state.bin
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
           cp data.bin state.bin "$RUNNER_TEMP/"
           for try in 1 2 3; do   # put the new results on top of whatever is there now
